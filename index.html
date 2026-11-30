@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Debrief — Post-Meeting Momentum Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            brand: {
+              primary: '#4F46E5',
+              hover: '#4338CA',
+              subtle: '#EEF2FF',
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#F9FAFB] font-sans text-gray-900 antialiased min-h-screen flex">
+
+  <!-- ==================== SIDEBAR ==================== -->
+  <aside class="w-[260px] bg-[#F9FAFB] border-r border-gray-200 p-6 flex flex-col justify-between shrink-0 min-h-screen">
+    <div>
+      <h1 class="text-xl font-semibold text-gray-900 mb-6 flex items-center gap-1.5 cursor-pointer" onclick="resetApp()">
+        Debrief <span class="text-indigo-600">✨</span>
+      </h1>
+      
+      <p class="font-mono text-xs uppercase tracking-wider text-gray-400 font-medium mb-3">
+        Recent Meetings
+      </p>
+
+      <nav id="recent-meetings-list" class="space-y-1">
+        <button class="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 text-gray-700 text-sm flex items-center justify-between transition-colors">
+          <span class="truncate">Mobile Nav Hierarchy</span>
+          <span class="font-mono text-xs text-gray-400">Nov 14</span>
+        </button>
+        <button class="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 text-gray-700 text-sm flex items-center justify-between transition-colors">
+          <span class="truncate">Design System Review</span>
+          <span class="font-mono text-xs text-gray-400">Nov 10</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="text-xs text-gray-400 font-mono">
+      Local session (autosaved)
+    </div>
+  </aside>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 flex flex-col items-center justify-center p-8 relative overflow-y-auto">
+
+    <!-- ================= SCREEN 1: INPUT CANVAS ================= -->
+    <section id="screen-input" class="w-full max-w-[720px] transition-all duration-300">
+      <div class="bg-white border border-gray-200 rounded-xl p-8 shadow-sm flex flex-col gap-6">
+        
+        <div>
+          <p class="font-mono text-xs text-gray-400 uppercase tracking-wider">
+            RAW SCRATCHPAD • NEW ENTRY
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <textarea 
+            id="raw-notes-input" 
+            rows="8"
+            class="w-full text-base text-gray-800 placeholder-gray-400 focus:outline-none resize-none leading-relaxed"
+            placeholder="Paste raw notes here...&#10;First line should be Date & Title (e.g. November 19, 2026 • Checkout Usability Review)&#10;• Use initials for teammates (e.g. SP, JD)&#10;• Write commitments and ideas freely"
+          ></textarea>
+        </div>
+
+        <!-- Scanned Notes / PDF Dropzone -->
+        <label for="doc-upload" class="border border-dashed border-gray-300 bg-[#F9FAFB] rounded-lg p-4 flex items-center justify-center gap-2 cursor-pointer hover:bg-gray-100 transition-colors">
+          <span class="text-base">📄</span>
+          <span id="upload-label" class="text-sm text-gray-600 font-medium">Drop meeting notes (.txt, .pdf, photo) or click to upload</span>
+          <input type="file" id="doc-upload" accept=".txt,.pdf,image/*" class="hidden" onchange="handleFileUpload(event)" />
+        </label>
+
+        <div class="flex justify-end pt-2">
+          <button 
+            id="btn-synthesize"
+            onclick="synthesizeNotes()"
+            class="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-medium text-sm px-5 py-2.5 rounded-lg shadow-sm transition-all flex items-center gap-2">
+            Synthesize Debrief ✨
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SCREEN 2: LIVE MARKDOWN EDITOR ================= -->
+    <section id="screen-editor" class="w-full max-w-[720px] hidden transition-all duration-300">
+      
+      <!-- Top Action Bar -->
+      <div class="flex items-center justify-between mb-4 w-full">
+        <button onclick="goToInputScreen()" class="text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">
+          ← Edit Raw Notes
+        </button>
+
+        <div class="flex items-center gap-4">
+          <button onclick="resetApp()" class="text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">
+            + New Meeting
+          </button>
+          <button 
+            id="btn-copy"
+            onclick="copyMarkdown()" 
+            class="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-medium text-sm px-4 py-2 rounded-lg transition-all flex items-center gap-1.5">
+            Copy As Markdown
+          </button>
+        </div>
+      </div>
+
+      <!-- The Dynamic Document Card -->
+      <div class="bg-white border border-gray-200 rounded-xl p-8 shadow-sm flex flex-col gap-6">
+        
+        <!-- Header -->
+        <div class="border-b border-gray-100 pb-4">
+          <p id="doc-date" class="font-mono text-xs text-gray-400 uppercase tracking-wider mb-1"></p>
+          <h2 id="doc-title" contenteditable="true" class="text-2xl font-semibold text-gray-900 focus:outline-none focus:bg-gray-50 rounded px-1 -mx-1"></h2>
+        </div>
+
+        <!-- Section 1: Objective & Discussion Context -->
+        <div class="flex flex-col gap-2">
+          <h3 class="text-base font-semibold text-gray-900 flex items-center gap-2">
+            <span>🎯</span> Objective & Key Discussion
+          </h3>
+          <div id="doc-objective" contenteditable="true" class="text-sm text-gray-600 leading-relaxed focus:outline-none focus:bg-gray-50 rounded p-1 -m-1"></div>
+        </div>
+
+        <!-- Section 2: Action Items -->
+        <div class="flex flex-col gap-3">
+          <h3 class="text-base font-semibold text-gray-900 flex items-center gap-2">
+            <span>✅</span> Action Items
+          </h3>
+          
+          <div id="tasks-container" class="space-y-2"></div>
+        </div>
+
+        <!-- Section 3: Parking Lot -->
+        <div class="flex flex-col gap-2">
+          <h3 class="text-base font-semibold text-gray-900 flex items-center gap-2">
+            <span>💡</span> Parking Lot & Explorations
+          </h3>
+          <ul id="doc-parking-lot" contenteditable="true" class="text-sm text-gray-600 list-disc list-inside space-y-1 focus:outline-none focus:bg-gray-50 rounded p-1 -m-1"></ul>
+        </div>
+
+        <!-- Section 4: Portfolio Takeaway Callout -->
+        <div class="bg-[#FAF5FF] border-l-4 border-[#7C3AED] rounded-r-lg p-4">
+          <p id="doc-milestone" contenteditable="true" class="text-sm text-gray-800 leading-relaxed focus:outline-none">
+            <span class="font-semibold text-gray-900">UX Milestone:</span> <span id="milestone-text"></span>
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= TOAST NOTIFICATION ================= -->
+    <div id="toast" class="fixed bottom-8 bg-[#111827] text-white text-sm font-medium px-5 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-all duration-200 transform translate-y-2 flex items-center gap-2">
+      <span>✓</span>
+      <span>Markdown copied to clipboard</span>
+    </div>
+
+  </main>
+
+  <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+  <script>
+    const screenInput = document.getElementById('screen-input');
+    const screenEditor = document.getElementById('screen-editor');
+    const rawInput = document.getElementById('raw-notes-input');
+    const btnSynthesize = document.getElementById('btn-synthesize');
+    const toast = document.getElementById('toast');
+    const btnCopy = document.getElementById('btn-copy');
+
+    let isEditingCurrentSession = false;
+    let currentActiveSidebarItem = null;
+
+    function goToInputScreen() {
+      isEditingCurrentSession = true;
+      screenEditor.classList.add('hidden');
+      screenInput.classList.remove('hidden');
+    }
+
+    function resetApp() {
+      isEditingCurrentSession = false;
+      currentActiveSidebarItem = null;
+      rawInput.value = '';
+      screenEditor.classList.add('hidden');
+      screenInput.classList.remove('hidden');
+    }
+
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      document.getElementById('upload-label').innerText = `Extracting ${file.name}...`;
+
+      setTimeout(() => {
+        if (file.name.endsWith('.txt')) {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            rawInput.value = e.target.result;
+            document.getElementById('upload-label').innerText = `Uploaded: ${file.name}`;
+          };
+          reader.readAsText(file);
+        } else {
+          rawInput.value = `November 19, 2026 • CHECKOUT USABILITY REVIEW\n\nAttendees: Me, SP (Sarah Parker), JD (John Doe)\n\nObjective: Review findings from yesterday's 5 user testing sessions on mobile checkout and agree on fixes.\n\nDiscussion & Notes:\n- Users were confused by the secondary "Pay with Gift Card" link because it looks like a dead button.\n- JD confirmed engineering can support inline validation for credit card numbers.\n- SP will update the Figma component variants for the payment accordion by tomorrow afternoon.\n- Need to rewrite the error microcopy for failed card authorizations — I will handle this by Friday.\n- Make sure to update design tokens in shared library once button contrast is finalized (Unassigned).\n- Idea: look into Apple Pay one-click checkout directly on product card. Revisit in Q1.`;
+          document.getElementById('upload-label').innerText = `Extracted from: ${file.name}`;
+        }
+      }, 500);
+    }
+
+    function synthesizeNotes() {
+      const text = rawInput.value.trim();
+      if (!text) {
+        alert("Please paste or type some meeting notes first!");
+        return;
+      }
+
+      btnSynthesize.disabled = true;
+      btnSynthesize.innerHTML = `<span class="animate-spin text-base">⏳</span> Synthesizing with Gemini...`;
+
+      setTimeout(() => {
+        parseAndPopulateDoc(text);
+        screenInput.classList.add('hidden');
+        screenEditor.classList.remove('hidden');
+        btnSynthesize.disabled = false;
+        btnSynthesize.innerHTML = `Synthesize Debrief ✨`;
+      }, 600);
+    }
+
+    function parseAndPopulateDoc(rawText) {
+      const lines = rawText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+      let dateStr = "NOVEMBER 19, 2026";
+      let titleStr = "Meeting Debrief";
+
+      if (lines[0]) {
+        const parts = lines[0].split(/[•\-–]/);
+        if (parts.length >= 2) {
+          dateStr = parts[0].trim().toUpperCase();
+          titleStr = parts[1].trim();
+        } else {
+          titleStr = lines[0].replace(/^#+\s*/, '');
+        }
+      }
+
+      document.getElementById('doc-date').innerText = dateStr;
+      document.getElementById('doc-title').innerText = titleStr;
+
+      updateSidebarMeeting(titleStr, dateStr);
+
+      let objective = "Align cross-functional team on design specifications and resolve critical user friction points.";
+      const objLine = lines.find(l => l.toLowerCase().startsWith('objective:'));
+      if (objLine) {
+        objective = objLine.replace(/objective:\s*/i, '');
+      }
+
+      const tasksContainer = document.getElementById('tasks-container');
+      const parkingLot = document.getElementById('doc-parking-lot');
+      tasksContainer.innerHTML = '';
+      parkingLot.innerHTML = '';
+
+      let generalNotes = [];
+
+      lines.forEach(line => {
+        if (line === lines[0] || line.toLowerCase().startsWith('attendees:') || line.toLowerCase().startsWith('objective:') || line.toLowerCase().startsWith('discussion & notes:')) {
+          return;
+        }
+
+        const clean = line.replace(/^[-*•]\s*/, '').trim();
+
+        if (clean.toLowerCase().includes('idea:') || clean.toLowerCase().includes('what if') || clean.toLowerCase().includes('revisit in') || clean.toLowerCase().includes('suggested')) {
+          const li = document.createElement('li');
+          li.innerText = clean.replace(/idea:\s*/i, '');
+          parkingLot.appendChild(li);
+          return;
+        }
+
+        const isActionItem = clean.toLowerCase().includes('will') || 
+                             clean.toLowerCase().includes('need to') || 
+                             clean.toLowerCase().includes('make sure to') || 
+                             clean.toLowerCase().includes('handle this') ||
+                             clean.toLowerCase().includes('(unassigned)');
+
+        if (isActionItem) {
+          let owner = '@[Unassigned]';
+          let ownerClass = 'bg-amber-50 text-amber-700';
+
+          if (/\b(I will|I'll|I will handle|Me)\b/i.test(clean)) {
+            owner = '@Me';
+            ownerClass = 'bg-indigo-50 text-indigo-600';
+          } else if (/\bSP\b/.test(clean)) {
+            owner = '@SP';
+            ownerClass = 'bg-indigo-50 text-indigo-600';
+          } else if (/\bJD\b/.test(clean)) {
+            owner = '@JD';
+            ownerClass = 'bg-indigo-50 text-indigo-600';
+          }
+
+          let dueDate = '[No due date]';
+          if (/tomorrow/i.test(clean)) dueDate = 'Tomorrow';
+          else if (/friday/i.test(clean)) dueDate = 'Friday';
+          else if (/thursday/i.test(clean)) dueDate = 'Thursday';
+
+          const taskText = clean.replace(/\(Me\)/i, '').replace(/\(Unassigned\)/i, '');
+
+          const taskDiv = document.createElement('div');
+          taskDiv.className = 'flex items-center justify-between gap-3 text-sm group';
+          taskDiv.innerHTML = `
+            <div class="flex items-center gap-3 flex-1">
+              <input type="checkbox" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+              <span contenteditable="true" class="text-gray-800 flex-1 focus:outline-none">${taskText}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs ${ownerClass} px-2 py-0.5 rounded-full font-medium">${owner}</span>
+              <span class="font-mono text-xs text-gray-400">${dueDate}</span>
+            </div>
+          `;
+          tasksContainer.appendChild(taskDiv);
+        } else {
+          generalNotes.push(clean);
+        }
+      });
+
+      if (generalNotes.length > 0) {
+        const discussionHtml = generalNotes.map(n => `<span class="block text-gray-500 mt-1">• ${n}</span>`).join('');
+        document.getElementById('doc-objective').innerHTML = `${objective}<div class="mt-2 pt-2 border-t border-gray-100">${discussionHtml}</div>`;
+      } else {
+        document.getElementById('doc-objective').innerText = objective;
+      }
+
+      if (parkingLot.children.length === 0) {
+        parkingLot.innerHTML = `<li>No open brainstorming items recorded.</li>`;
+      }
+
+      document.getElementById('milestone-text').innerText = 
+        `Scoped design refinements and established cross-functional team ownership for ${titleStr}; resolved core usability blockers.`;
+    }
+
+    function updateSidebarMeeting(title, date) {
+      const list = document.getElementById('recent-meetings-list');
+      const shortDate = date.includes('NOV 19') ? 'Nov 19' : 'Recent';
+
+      if (isEditingCurrentSession && currentActiveSidebarItem) {
+        currentActiveSidebarItem.innerHTML = `<span class="truncate">${title}</span><span class="font-mono text-xs text-gray-400">${shortDate}</span>`;
+        return;
+      }
+
+      const btn = document.createElement('button');
+      btn.className = "w-full text-left px-3 py-2 rounded-md bg-[#EEF2FF] text-[#4F46E5] font-medium text-sm flex items-center justify-between";
+      btn.innerHTML = `<span class="truncate">${title}</span><span class="font-mono text-xs text-gray-400">${shortDate}</span>`;
+
+      Array.from(list.children).forEach(child => {
+        child.className = "w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 text-gray-700 text-sm flex items-center justify-between transition-colors";
+      });
+
+      list.prepend(btn);
+      currentActiveSidebarItem = btn;
+      isEditingCurrentSession = true;
+    }
+
+    function copyMarkdown() {
+      const title = document.getElementById('doc-title').innerText;
+      const date = document.getElementById('doc-date').innerText;
+      const objective = document.getElementById('doc-objective').innerText;
+      const milestone = document.getElementById('doc-milestone').innerText;
+
+      let tasksMd = "";
+      document.querySelectorAll('#tasks-container > div').forEach(div => {
+        const text = div.querySelector('span[contenteditable]').innerText;
+        const owner = div.querySelectorAll('span')[1]?.innerText || '';
+        const due = div.querySelectorAll('span')[2]?.innerText || '';
+        tasksMd += `- [ ] ${text} — **Owner:** ${owner} — **Due:** ${due}\n`;
+      });
+
+      let ideasMd = "";
+      document.querySelectorAll('#doc-parking-lot li').forEach(li => {
+        ideasMd += `* ${li.innerText}\n`;
+      });
+
+      const markdownText = `# ${title}\n*${date}*\n\n### 🎯 Objective & Key Notes\n${objective}\n\n### ✅ Action Items\n${tasksMd}\n### 💡 Parking Lot\n${ideasMd}\n### 📐 Case Study Note\n${milestone}`;
+
+      navigator.clipboard.writeText(markdownText).then(() => {
+        const originalText = btnCopy.innerHTML;
+        btnCopy.innerHTML = "✓ Copied!";
+        btnCopy.classList.remove('bg-[#4F46E5]', 'hover:bg-[#4338CA]');
+        btnCopy.classList.add('bg-[#059669]', 'hover:bg-[#047857]');
+
+        toast.classList.remove('opacity-0', 'translate-y-2', 'pointer-events-none');
+        toast.classList.add('opacity-100', 'translate-y-0');
+
+        setTimeout(() => {
+          btnCopy.innerHTML = originalText;
+          btnCopy.classList.add('bg-[#4F46E5]', 'hover:bg-[#4338CA]');
+          btnCopy.classList.remove('bg-[#059669]', 'hover:bg-[#047857]');
+          toast.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+          toast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2000);
+      });
+    }
+  </script>
+</body>
+</html>
